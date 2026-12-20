@@ -14,7 +14,7 @@ const p2 = (n) => String(n).padStart(2, '0');
 const version = `${now.getFullYear()}.${p2(now.getMonth() + 1)}.${p2(now.getDate())}.${p2(now.getHours())}${p2(now.getMinutes())}`;
 const info = { version, built: now.toISOString() };
 
-const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'depop-release-'));
+const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'resale-hq-release-'));
 const out = path.join(stage, 'resale-hq');
 fs.mkdirSync(path.join(out, 'inbox'), { recursive: true });
 
@@ -46,8 +46,8 @@ fs.writeFileSync(path.join(out, 'HOW-TO-INSTALL.txt'), [
   'NEW COMPUTER',
   '1. Unzip resale-hq.zip somewhere you keep programs (for example Documents\\resale-hq).',
   '2. Install Node.js LTS (nodejs.org) and Claude Code (claude.com/claude-code); run "claude" once and sign in.',
-  '3. In Chrome: install Claude in Chrome, sign in to Depop and Flyp. Load the extension folder (chrome://extensions,',
-  '   Developer mode, Load unpacked) for free Flyp syncing.',
+  '3. In Chrome: install Claude in Chrome, sign in to Depop and your marketplaces (eBay, Poshmark, Vinted, Mercari).',
+  '   Optional: load the extension folder (chrome://extensions, Developer mode, Load unpacked) for free Flyp rows.',
   '4. Double-click setup.bat, then open "Resale HQ.exe". Allow it on Private networks if Windows asks.',
   '5. On the phone: Computers > Find computers on this Wi-Fi. Your items copy over by themselves.',
   '',

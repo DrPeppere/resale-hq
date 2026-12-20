@@ -25,9 +25,9 @@ const NOTES = [
 ];
 
 const STATUS_LABEL = {
-  flyp_listed: 'Listed (Flyp)',
-  flyp_sold: 'Sold (Flyp)',
-  flyp_draft: 'Draft in Flyp',
+  flyp_listed: 'Listed elsewhere',
+  flyp_sold: 'Sold elsewhere',
+  flyp_draft: 'Drafted elsewhere',
   waiting: 'Waiting for Claude',
   failed: 'Draft failed, see PC',
   pending_review: 'Needs your review',
@@ -115,13 +115,13 @@ export default function Drafts({ syncStatus, onClose }) {
   const groupOf = (it) => {
     if (it.source === 'flyp') return it.status === 'flyp_sold' ? 'sold' : it.status === 'flyp_draft' ? 'drafts' : 'listed';
     if (it.sold) return 'sold';
-    // A batch mark alone doesn't mean posted: the computer checks Flyp first (not posted -> back to Drafts).
+    // A batch mark alone doesn't mean posted: the computer checks Depop first (not posted -> back to Drafts).
     if (it.listed || (it.crosslist && !it.batch)) return 'listed';
     return 'drafts';
   };
 
-  // "Crosslist everything I posted": marks every item in Depop drafts. The computer that owns each one syncs Flyp,
-  // keeps the ones really posted, Bulk Crosslists them to eBay + Poshmark, then lists each on Vinted, and marks them
+  // "Crosslist everything I posted": marks every item in Depop drafts. The computer that owns each one checks
+  // Depop, keeps the ones really posted, lists them on eBay + Poshmark, then lists each on Vinted, and marks them
   // Listed. Same marks as the computer's dashboard button (server drafter.requestPostedBatch).
   const postedCandidates = items.filter((it) => it.source === 'phone' && it.status === 'in_depop' && !it.sold
     && !['requested', 'running', 'done'].includes(it.crosslist));
@@ -129,7 +129,7 @@ export default function Drafts({ syncStatus, onClose }) {
   const crosslistPosted = () => {
     Alert.alert(
       'Crosslist everything you posted?',
-      `${postedCandidates.length} item(s) are in your Depop drafts. Claude syncs Flyp, finds the ones you have published (drafts are left alone), Bulk Crosslists them to eBay + Poshmark, then lists each on Vinted. Posted items move to Listed.`,
+      `${postedCandidates.length} item(s) are in your Depop drafts. Claude checks Depop, lists the ones you have published on eBay + Poshmark (drafts are left alone), then lists each on Vinted. Posted items move to Listed.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -233,12 +233,12 @@ export default function Drafts({ syncStatus, onClose }) {
     );
   };
 
-  // After the seller publishes the Depop draft: have Claude crosslist it through Flyp (default marketplaces are set
+  // After the seller publishes the Depop draft: have Claude crosslist it (default marketplaces are set
   // on the computer).
   const crosslist = () => {
     Alert.alert(
-      'Crosslist with Flyp?',
-      'Only do this after you have published the draft in Depop. Claude will import it into Flyp and crosslist it to your chosen marketplaces.',
+      'Crosslist this item?',
+      'Only do this after you have published the draft in Depop. Claude will list it on your chosen marketplaces.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -295,7 +295,7 @@ export default function Drafts({ syncStatus, onClose }) {
       <View style={styles.screen}>
         <View style={styles.bar}>
           <TouchableOpacity onPress={() => setFlypItem(null)}><Text style={styles.link}>‹ Back</Text></TouchableOpacity>
-          <Text style={styles.barTitle}>From Flyp</Text>
+          <Text style={styles.barTitle}>Listed elsewhere</Text>
           <View style={{ width: 50 }} />
         </View>
         <ScrollView contentContainerStyle={styles.body}>
@@ -306,7 +306,7 @@ export default function Drafts({ syncStatus, onClose }) {
           {(f.listedOn || []).length ? <Text style={styles.calloutText}>Listed on: {f.listedOn.join(', ')}</Text> : null}
           {f.added ? <Text style={styles.calloutText}>Created: {f.added}</Text> : null}
           {f.soldDate ? <Text style={styles.calloutText}>Sold {f.soldDate}{f.soldOn ? ` on ${f.soldOn}` : ''}{f.soldPrice !== '' ? ` for $${f.soldPrice}` : ''}</Text> : null}
-          <Text style={[styles.hint, { marginTop: 14 }]}>Listed outside this app, so it's read-only here. Edit it in Flyp.</Text>
+          <Text style={[styles.hint, { marginTop: 14 }]}>Listed outside this app, so it's read-only here. Edit it on the marketplace.</Text>
         </ScrollView>
       </View>
     );
@@ -328,11 +328,11 @@ export default function Drafts({ syncStatus, onClose }) {
         {form.status === 'in_depop' ? (
           <View style={styles.top}>
             {form.crosslist === 'requested' || form.crosslist === 'running' ? (
-              <Text style={styles.calloutText}>Crosslisting in Flyp… you can close this.</Text>
+              <Text style={styles.calloutText}>Crosslisting on your marketplaces… you can close this.</Text>
             ) : (
               <>
                 {form.crosslist === 'done' ? (
-                  <Text style={styles.hint}>Crosslisted to {(form.listedOn || []).join(', ') || 'Flyp'}</Text>
+                  <Text style={styles.hint}>Crosslisted to {(form.listedOn || []).join(', ') || 'your marketplaces'}</Text>
                 ) : null}
                 {form.crosslist === 'failed' ? <Text style={styles.error}>Last crosslist failed: {form.crosslistNote}</Text> : null}
                 <TouchableOpacity style={[styles.btn, { flex: 0, marginTop: 6 }]} disabled={busy} onPress={crosslist}>
@@ -463,14 +463,14 @@ export default function Drafts({ syncStatus, onClose }) {
             {imageUri(it.thumb) ? (
               <Image resizeMethod="resize" source={{ uri: imageUri(it.thumb) }} style={[styles.cardImg, it.thumbDeg ? { transform: [{ rotate: `${it.thumbDeg}deg` }] } : null]} />
             ) : (
-              <View style={[styles.cardImg, styles.noImg]}><Text style={styles.hint}>Flyp</Text></View>
+              <View style={[styles.cardImg, styles.noImg]}><Text style={styles.hint}>Synced</Text></View>
             )}
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle} numberOfLines={1}>{it.title || `Item ${it.item}`}</Text>
               <Text style={[styles.badge, it.status === 'pending_review' && styles.badgeHot]}>
-                {it.crosslist === 'done' ? 'Posted · crosslisted with Flyp'
+                {it.crosslist === 'done' ? 'Posted · crosslisted'
                   : it.batch && (it.crosslist === 'requested' || it.crosslist === 'running') ? 'Checking if posted, then crosslisting…'
-                    : it.crosslist === 'requested' || it.crosslist === 'running' ? (it.listed ? 'Posted · crosslisting in Flyp…' : 'Crosslisting in Flyp…')
+                    : it.crosslist === 'requested' || it.crosslist === 'running' ? (it.listed ? 'Posted · crosslisting…' : 'Crosslisting…')
                       : it.listed && it.status === 'in_depop' ? 'Posted on Depop'
                         : STATUS_LABEL[it.status] || it.status}
               </Text>

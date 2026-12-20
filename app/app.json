@@ -31,6 +31,11 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "owner": "2packpepper"
+    "owner": "2packpepper",
+    "extra": {
+      "eas": {
+        "projectId": "657689dc-0c72-4e4c-b4ee-7abd735d6110"
+      }
+    }
   }
 }

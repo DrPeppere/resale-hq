@@ -52,7 +52,7 @@ const updater = require('./updater')({ isBusy: () => (drafter.state().active || 
 sync.setHelloExtra(() => ({ appVersion: updater.appVersion(), packageVersion: updater.packageVersion() }));
 
 afterSync = (p, kind) => {
-  if (p === '_flyp-sync.json') { try { writePricingReference(); } catch {} return; }
+  if (p === '_flyp-sync.json' || p === '_sync.json') { try { writePricingReference(); } catch {} return; }
   const m = sync.ITEM_FILE.exec(p);
   if (!m) return;
   const n = Number(m[1]);
@@ -248,20 +248,27 @@ const sameItem = (flypTitle, ourText) => {
 };
 const flypOrderFor = (orders, title) => orders.find((o) => o.status !== 'cancelled' && (o.title === title || sameItem(o.title, title)));
 
-// Flyp items with no matching phone item become read-only inventory rows ("from Flyp").
+// Marketplaces a synced row says the item is on: Flyp rows carry a marketplaces array; native marketplace
+// sync rows carry one marketplace each (the same item appears once per marketplace).
+const mpOf = (f) => (Array.isArray(f.marketplaces) && f.marketplaces.length ? f.marketplaces : [f.marketplace || ''].filter(Boolean));
+
+// Synced marketplace items with no matching phone item become read-only inventory rows ("listed elsewhere").
 const flypRows = (ours) => {
   const data = drafter.flypInfo().data;
   if (!data) return { rows: [], orders: [], syncedAt: null };
   const orders = Array.isArray(data.orders) ? data.orders : [];
   const ourTexts = ours.map((it) => `${it.title} ${(readDraft(it.item) || {}).description || ''}`);
   const rows = [];
+  const mkOn = {}; // item -> Set of marketplaces seen across all its rows
   (data.items || []).forEach((f, i) => {
     const match = ours.findIndex((_, k) => sameItem(f.title, ourTexts[k]));
     if (match >= 0) {
       const it = ours[match];
-      it.flypListedOn = f.marketplaces || [];
+      mkOn[it.item] = mkOn[it.item] || new Set();
+      mpOf(f).forEach((m) => mkOn[it.item].add(m));
+      it.flypListedOn = [...mkOn[it.item]];
       it.flypStatus = f.status;
-      // Seen live in Flyp, so the seller has published it even if they never pressed "listed".
+      // Seen live on a marketplace, so the seller has published it even if they never pressed "listed".
       if (it.stage === 'in_depop' && f.status === 'listed') { it.stage = 'listed'; it.listedAt = it.listedAt || f.created || ''; }
       if (f.status === 'sold' && it.stage !== 'sold') {
         const order = flypOrderFor(orders, f.title);
@@ -281,13 +288,13 @@ const flypRows = (ours) => {
       itemType: guessType(f.title || '', ''), gender: guessGender(f.title || ''), typeGuessed: true,
       ...costFor({}, {}, guessType(f.title || '', '')),
       bin: '', soldPrice: order ? order.soldPrice : '', soldDate: order ? order.soldDate : '', soldOn: order ? order.marketplace : '',
-      listedAt: f.created || '', notes: '', flypListedOn: f.marketplaces || [], flyp: {},
+      listedAt: f.created || '', notes: '', flypListedOn: mpOf(f), flyp: {},
     });
   });
   return { rows, orders, syncedAt: data.syncedAt || null };
 };
 
-// For "Crosslist everything I posted": item number -> marketplaces its Flyp row showed at the last Flyp sync, so
+// For "Crosslist everything I posted": item number -> marketplaces its synced rows showed at the last sync, so
 // already-crosslisted items are skipped (and the Chrome run is told what it should find).
 drafter.setKnownMarkets(() => {
   const ours = [];
@@ -296,7 +303,8 @@ drafter.setKnownMarkets(() => {
   return Object.fromEntries(ours.filter((it) => (it.flypListedOn || []).length).map((it) => [it.item, it.flypListedOn]));
 });
 
-// Merges rows read off the Flyp site into inbox/_flyp-sync.json. Everything is treated as untrusted text.
+// Merges rows read off the marketplaces (or the extension) into inbox/_flyp-sync.json (name kept for compatibility).
+// Everything is treated as untrusted text.
 const importFlyp = (b) => {
   const file = path.join(INBOX, '_flyp-sync.json');
   let cur = {}; try { cur = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
@@ -359,7 +367,12 @@ const feeFor = (m, price) => (m === 'poshmark' && price < 15 ? 2.95 : (FEES[m] ?
 const niceRound = (p) => { const steps = [5, 6, 7, 8, 10, 12, 14, 15, 18, 20, 22, 25, 28, 30, 35, 40, 45, 50, 60, 65, 75, 85, 100]; return steps.find((s) => s >= p) || Math.ceil(p / 10) * 10; };
 const median = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 
-const flypData = () => { try { return JSON.parse(fs.readFileSync(path.join(INBOX, '_flyp-sync.json'), 'utf8')); } catch { return {}; } };
+const flypData = () => {
+  for (const f of ['_sync.json', '_flyp-sync.json']) {
+    try { return JSON.parse(fs.readFileSync(path.join(INBOX, f), 'utf8')); } catch {}
+  }
+  return {};
+};
 const ownSales = (data = flypData()) => (Array.isArray(data.report) && data.report.length ? data.report : (data.orders || []).filter((o) => !/cancel/.test(o.status || '')))
   .map((s) => ({ title: s.title || '', price: Number(s.soldPrice) || 0, marketplace: s.marketplace || 'other', soldDate: s.soldDate || '',
     type: guessType(s.title || '', ''), brand: brandKey(s.title), fee: (Number(s.fee) || 0) + (Number(s.shipSeller) || 0) }))
@@ -558,6 +571,12 @@ const GEM_FILES = {
   playbook: path.join(__dirname, '..', 'gem', 'depop-playbook.md'),
   flyp: path.join(__dirname, '..', 'gem', 'flyp-playbook.md'),
   market: path.join(__dirname, '..', 'gem', 'market-guide.md'),
+  mpCommon: path.join(__dirname, '..', 'gem', 'marketplaces', 'common.md'),
+  mpEbay: path.join(__dirname, '..', 'gem', 'marketplaces', 'ebay.md'),
+  mpPoshmark: path.join(__dirname, '..', 'gem', 'marketplaces', 'poshmark.md'),
+  mpVinted: path.join(__dirname, '..', 'gem', 'marketplaces', 'vinted.md'),
+  mpMercari: path.join(__dirname, '..', 'gem', 'marketplaces', 'mercari.md'),
+  mpSync: path.join(__dirname, '..', 'gem', 'marketplaces', 'sync.md'),
 };
 
 // Fields the phone may edit on a draft, and the review states it may set.
@@ -722,7 +741,9 @@ http.createServer((req, res) => {
       const itemType = mine ? mine.itemType : guessType(o.title, '');
       // Cost of goods typed in Flyp wins, then the phone item's cost, then the weight estimate.
       const cost = o.cogs > 0 ? o.cogs : mine ? mine.cost : costFor({}, {}, itemType).cost;
-      const fees = (Number(o.fee) || 0) + (Number(o.shipSeller) || 0);
+      // Report rows carry exact fees; marketplace orders don't, so estimate from the seller's fee table.
+      const fees = (Number(o.fee) || 0) + (Number(o.shipSeller) || 0)
+        || (useReport ? 0 : feeFor(o.marketplace, Number(o.soldPrice) || 0));
       const created = listing ? listing.created : mine ? mine.listedAt : '';
       const order = useReport ? (data.orders || []).find((x) => x.soldDate === o.soldDate && sameItem(x.title, o.title)) : o;
       sales.push({
@@ -778,10 +799,12 @@ http.createServer((req, res) => {
     });
   }
 
-  // Selling rules: price paid per pound of stock, minimum profit per item, and the price below which the high-fee
-  // marketplaces (Poshmark, eBay) are skipped.
+  // Selling rules: price paid per pound of stock, minimum profit per item, the price below which the high-fee
+  // marketplaces (Poshmark, eBay) are skipped, how often marketplaces are re-synced, and the Poshmark share
+  // bot interval. marketAutoHours/poshBotHours are the new names; flypAutoHours is kept as an alias.
   if (url.pathname === '/api/settings') {
-    const view = () => ({ costPerLb: costPerLb(), minProfit: appSettings().minProfit, channelThreshold: appSettings().channelThreshold, flypAutoHours: appSettings().flypAutoHours });
+    const view = () => ({ costPerLb: costPerLb(), minProfit: appSettings().minProfit, channelThreshold: appSettings().channelThreshold,
+      flypAutoHours: appSettings().flypAutoHours, marketAutoHours: appSettings().flypAutoHours, poshBotHours: Number(appSettings().poshBotHours) || 0 });
     if (req.method === 'GET') return json(res, 200, { ok: true, ...view() });
     if (req.method === 'POST') {
       return readBody(req, (body) => {
@@ -789,7 +812,9 @@ http.createServer((req, res) => {
         const patch = {};
         if ('costPerLb' in b) { const v = Number(b.costPerLb); if (!(v > 0 && v < 1000)) return json(res, 400, { ok: false, error: 'enter a price per pound' }); patch.costPerLb = v; }
         if ('minProfit' in b) { const v = Number(b.minProfit); if (!(v >= 0 && v < 1000)) return json(res, 400, { ok: false, error: 'enter a minimum profit' }); patch.minProfit = v; }
-        if ('flypAutoHours' in b) { const v = Number(b.flypAutoHours); if (!(v >= 0 && v <= 168)) return json(res, 400, { ok: false, error: 'enter hours between 0 and 168' }); patch.flypAutoHours = v; }
+        if ('poshBotHours' in b) { const v = Number(b.poshBotHours); if (!(v >= 0 && v <= 168)) return json(res, 400, { ok: false, error: 'enter hours between 0 and 168' }); patch.poshBotHours = v; }
+        const autoH = 'marketAutoHours' in b ? b.marketAutoHours : b.flypAutoHours;
+        if (autoH !== undefined) { const v = Number(autoH); if (!(v >= 0 && v <= 168)) return json(res, 400, { ok: false, error: 'enter hours between 0 and 168' }); patch.flypAutoHours = v; }
         if ('channelThreshold' in b) { const v = Number(b.channelThreshold); if (!(v > 0 && v < 10000)) return json(res, 400, { ok: false, error: 'enter a price' }); patch.channelThreshold = v; }
         let s = {}; try { s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch {}
         fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...s, ...patch }, null, 2));
@@ -896,11 +921,16 @@ http.createServer((req, res) => {
     }
   }
 
-  // ---- Flyp controls ----
+  // ---- Marketplace controls (paths keep the /api/flyp names; the phone and dashboard use them) ----
   if (req.method === 'GET' && url.pathname === '/api/flyp') {
     return json(res, 200, { ok: true, ...drafter.flypInfo(), data: undefined,
       ext: { installed: !!drafter.settings().extInstalled, online: Date.now() - ext.seenAt < 90 * 1000, seenAt: ext.seenAt || null },
       autoHours: appSettings().flypAutoHours });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/flyp/posh') {
+    drafter.requestPoshBot();
+    return json(res, 200, { ok: true });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/flyp/markets') {

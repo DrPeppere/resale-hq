@@ -40,7 +40,8 @@
         <label>Minimum profit per item ($) <input id="rMinProfit" type="number" step="0.5" min="0"></label>
         <label>Skip Poshmark &amp; eBay below ($) <input id="rThreshold" type="number" step="1" min="1"></label>
         <label>Stock cost per pound ($) <input id="rCostLb" type="number" step="0.01" min="0"></label>
-        <label>Auto-sync Flyp every (hours, 0 = off) <input id="rAutoHours" type="number" step="1" min="0" max="168"></label>
+        <label>Auto-sync marketplaces every (hours, 0 = off) <input id="rAutoHours" type="number" step="1" min="0" max="168"></label>
+        <label>Poshmark share bot every (hours, 0 = manual only) <input id="rPoshHours" type="number" step="1" min="0" max="168"></label>
       </div>
       <p class="muted small" id="rNote"></p>
     </div>
@@ -50,9 +51,11 @@
   <section id="tab-inventory" class="tab on">
     <div id="stats" class="stats"></div>
     <div class="card flypBar">
-      <b>Flyp</b>
+      <b>Marketplaces</b>
       <span id="flypSync" class="muted small"></span>
-      <button id="flypSyncBtn">Sync Flyp</button>
+      <button id="flypSyncBtn">Sync marketplaces</button>
+      <button id="poshBtn">Share Poshmark closet</button>
+      <span id="poshStatus" class="muted small"></span>
       <span id="extStatus" class="small"></span>
       <span class="muted small">Crosslist to:</span>
       <span id="flypMarkets" class="row"></span>
@@ -64,7 +67,7 @@
       <input id="q" type="search" placeholder="Search title, brand, size, bin, notes…">
       <select id="fType"><option value="">All types</option></select>
       <select id="fGender"><option value="">All genders</option></select>
-      <select id="fSource"><option value="">Phone + Flyp items</option><option value="phone">Phone items only</option><option value="flyp">From Flyp only</option></select>
+      <select id="fSource"><option value="">Phone + synced items</option><option value="phone">Phone items only</option><option value="flyp">Synced items only</option></select>
       <select id="fSort">
         <option value="new">Newest first</option>
         <option value="old">Oldest first</option>
@@ -105,8 +108,8 @@
       <div class="aGrid"><div><h3>By type</h3><div id="sType"></div></div><div><h3>By brand (2+ sales)</h3><div id="sBrand"></div></div></div>
     </div>
     <div class="card"><h3>Recent sales</h3><div id="aRecent"></div></div>
-    <p class="muted small">Sales come from your Flyp orders (all marketplaces; cancelled orders left out). Profit uses each item's
-      estimated cost (weight × your $/lb), or the cost you typed for phone items. Press Sync Flyp on the Inventory tab to refresh.</p>
+    <p class="muted small">Sales come from your marketplace syncs (all marketplaces; cancelled orders left out). Profit uses each item's
+      estimated cost (weight × your $/lb), or the cost you typed for phone items. Press Sync marketplaces on the Inventory tab to refresh.</p>
   </section>
 
   <!-- ============ Live AI ============ -->
@@ -115,7 +118,7 @@
       <h3>Ask Claude</h3>
       <textarea id="cmdText" rows="3" placeholder="e.g. Lower the price of every listed tee older than 30 days by $2 in the drafts · Which brands sell fastest on Vinted? · Set the bin of items 6-9 to Shelf A"></textarea>
       <div class="row" style="margin-top:8px">
-        <label class="small"><input type="checkbox" id="cmdChrome"> Let it use Chrome (Depop, Flyp)</label>
+        <label class="small"><input type="checkbox" id="cmdChrome"> Let it use Chrome (Depop, marketplaces)</label>
         <span class="muted small" id="cmdModel"></span>
         <button class="primary" id="cmdSend" style="margin-left:auto">Send to Claude</button>
       </div>
@@ -128,8 +131,8 @@
       <div id="models" class="form grid3"></div>
       <h3>Runs at the same time</h3>
       <p class="muted small">Each item gets its own Claude as soon as it's ready, instead of waiting in line. More at once is faster but
-        uses your plan's limits faster too. Chrome runs (adding to Depop, Flyp) share one browser, so keep that number small.
-        Flyp jobs always go one at a time.</p>
+        uses your plan's limits faster too. Chrome runs (adding to Depop, marketplace work) share one browser, so keep that number small.
+        Marketplace jobs always go one at a time (the marketplace accounts are shared).</p>
       <div class="form grid3">
         <label>Claude runs at once (1-8) <input id="limTotal" type="number" min="1" max="8" step="1"></label>
         <label>Of those, in Chrome (1-8) <input id="limChrome" type="number" min="1" max="8" step="1"></label>
@@ -154,7 +157,7 @@
   <section id="tab-instructions" class="tab">
     <p class="muted">These files steer Claude. Every run reads them fresh, so a save takes effect on the next item.
       The previous version is kept as a <code>.bak</code> file next to it. They can only be saved on the PC that runs the receiver.</p>
-    <div class="seg" id="gemPick"><button data-gem="baseline" class="on">Listing writer (the Gem)</button><button data-gem="playbook">Depop playbook</button><button data-gem="flyp">Flyp playbook</button><button data-gem="market">Market guide</button></div>
+    <div class="seg" id="gemPick"><button data-gem="baseline" class="on">Listing writer (the Gem)</button><button data-gem="playbook">Depop playbook</button><button data-gem="mpCommon">Marketplace rules</button><button data-gem="mpEbay">eBay</button><button data-gem="mpPoshmark">Poshmark</button><button data-gem="mpVinted">Vinted</button><button data-gem="mpMercari">Mercari</button><button data-gem="mpSync">Sync runbook</button><button data-gem="market">Market guide</button></div>
     <p class="muted small" id="gemHint">Add rules you want on every item under <b>### Standing corrections</b>, one bullet each.</p>
     <textarea id="gemText" spellcheck="false"></textarea>
     <div class="row"><button class="primary" id="gemSave">Save</button><span id="gemMsg" class="muted"></span></div>
@@ -180,7 +183,7 @@
         Every step uses Sonnet at medium effort by default (change it under <b>AI models</b>). Photo orientation gets a second
         checking pass that corrects any photo still sideways.</p>
       <p class="muted"><b>Ask Claude</b> (Live AI tab) runs any instruction you type, for example editing drafts in bulk, answering questions
-        about your sales, or (with "Let it use Chrome") doing something in Depop or Flyp. It never posts, deletes, buys or answers offers.
+        about your sales, or (with "Let it use Chrome") doing something in Depop or on your marketplaces. It never posts, deletes, buys or answers offers.
         Commands can only be sent from this PC.</p>
     </div>
 
@@ -190,8 +193,8 @@
         <li>Filter by type, men's/women's, stage, or search. Click any item to open it.</li>
         <li><b>Type</b> and <b>gender</b> are filled by Claude on new drafts. Older items are guessed from the title (shown in <i>italics</i>) until you set them.</li>
         <li><b>Bin</b> is where the item physically is (shelf, box, rack). Search finds it.</li>
-        <li><b>Cost</b> is worked out from weight: estimated pounds × your stock price per pound (set in the Flyp bar, default $2.35/lb).
-          Claude estimates the weight on new drafts; older and Flyp items use a typical weight for their type. Type a real weight or cost on an item to override it.</li>
+        <li><b>Cost</b> is worked out from weight: estimated pounds × your stock price per pound (set in the Marketplaces bar, default $2.35/lb).
+          Claude estimates the weight on new drafts; older and synced items use a typical weight for their type. Type a real weight or cost on an item to override it.</li>
         <li>Items listed more than 30 days without selling are flagged <span class="pill stale">stale</span>.</li>
       </ul>
     </div>
@@ -259,31 +262,29 @@
     </div>
 
     <div class="card">
-      <h2>Flyp (crosslisting)</h2>
+      <h2>Marketplaces (crosslisting)</h2>
       <ol>
         <li>After an item reaches your Depop drafts, <b>publish it in Depop yourself</b>.</li>
         <li>Then tap <b>I published it on Depop → Crosslist</b> (phone: open the item in Drafts; computer: open the item).
-          Claude opens Flyp in Chrome, runs Sync items so the Depop listing is imported, and crosslists it to the ticked marketplaces.
-          Vinted is listed separately, one item at a time, because Flyp's Bulk Crosslist doesn't support it.</li>
-        <li>Default marketplaces are the checkboxes in the Flyp bar on the Inventory tab. Mercari is off by default (100-listing limit). You can change them per item before crosslisting.</li>
-        <li><b>Sync Flyp</b> is done by the <b>Flyp Sync Chrome extension</b> (no AI, no tokens; setup below). It opens Flyp in a background tab, reads your items, photos and orders (read-only),
-          sends them to this app, and clicks Flyp's <b>Export data</b>. The "Flyp sales report" spreadsheet lands in Downloads and the receiver imports it within seconds (filed in <code>inbox\_flyp-imports</code>).
-          It also syncs by itself every few hours while Chrome is open (Today tab → Selling rules → Auto-sync). Without the extension, Sync Flyp falls back to a Claude run, which uses tokens.
-          You can also click Export data in Flyp yourself any time. The sales report adds marketplace fees and shipping to the <b>Analytics</b> tab.</li>
-        <li><b>Mark sold today</b> on an item offers to mark it sold &amp; delist it everywhere in Flyp too.</li>
+          Claude opens each marketplace in Chrome, checks it isn't already listed there, and lists it with the photos and fields from the draft.</li>
+        <li>Default marketplaces are the checkboxes in the Marketplaces bar on the Inventory tab. Mercari is off by default (100-listing limit). You can change them per item before crosslisting.</li>
+        <li><b>Sync marketplaces</b> is a read-only Claude run: it opens each marketplace's active listings and sales, reads them, and writes them here (items, orders, sale detection).
+          It runs on its own every few hours if you set Auto-sync (Today tab → Selling rules), or press <b>Sync marketplaces</b> any time. The sync data feeds the <b>Analytics</b> tab and the ship list.</li>
+        <li><b>Share Poshmark closet</b> (or a Poshmark share bot interval in Selling rules) re-shares every active Poshmark listing, which keeps your closet near the top of feeds.</li>
+        <li><b>Mark sold today</b> on an item offers to mark it sold &amp; delist its listings on your other marketplaces too.</li>
       </ol>
-      <p class="muted">Claude never deletes items, accepts offers or buys labels in Flyp. Edit its steps in Instructions → Flyp playbook file (<code>gem\flyp-playbook.md</code>).</p>
+      <p class="muted">Claude never deletes listings, accepts offers or buys labels on the marketplaces. Edit its steps in Instructions → Marketplace playbooks (<code>gem\marketplaces\</code>).</p>
     </div>
 
     <div class="card">
-      <h2>Set up the Flyp Sync extension (once per computer)</h2>
+      <h2>Optional: the sync Chrome extension</h2>
+      <p class="muted small">Syncs no longer need it — marketplace syncs run with Claude. If you still use the extension, it keeps reporting
+        Flyp rows to this app (Inventory → Marketplaces bar shows <b>● extension connected</b>).</p>
       <ol>
         <li>In Chrome, open <code>chrome://extensions</code> and turn on <b>Developer mode</b> (top right).</li>
         <li>Click <b>Load unpacked</b> and choose the <code>extension</code> folder inside the Resale HQ folder (on this PC: <code>C:\Users\2pack\resale-hq\extension</code>).</li>
-        <li>Stay signed in to Flyp in that Chrome. Within 30 seconds the Flyp bar on the Inventory tab shows <b>● extension connected</b>.</li>
-        <li>Optional: pin it (puzzle icon → pin) to see its status and a <b>Sync now</b> button.</li>
+        <li>Stay signed in to Flyp in that Chrome. Within 30 seconds the Marketplaces bar shows <b>● extension connected</b>.</li>
       </ol>
-      <p class="muted">It only reads Flyp and clicks Flyp's page-size, Next Page and Export data buttons. It never edits, delists or deletes anything. If Flyp changes its page layout and a sync fails, the reason shows next to Sync Flyp.</p>
     </div>
 
     <div class="card">

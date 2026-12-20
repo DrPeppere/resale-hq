@@ -6,7 +6,7 @@ const money = (v) => (v === '' || v == null || isNaN(Number(v)) ? '' : `$${Numbe
 const pad = (n) => String(n).padStart(3, '0');
 const days = (iso) => (iso ? Math.floor((Date.now() - new Date(iso)) / 86400000) : null);
 const STALE_DAYS = 30;
-// Small copies for our own photos; Flyp photo URLs are used as they are.
+// Small copies for our own photos; marketplace photo URLs are used as they are.
 const sized = (u, w) => (!u ? '' : u.startsWith('/') ? `${u}${u.includes('?') ? '&' : '?'}w=${w}` : u);
 
 const STAGES = [
@@ -173,7 +173,7 @@ function renderInventory() {
   if (filter.view === 'grid') {
     $('#list').innerHTML = `<div class="grid">${list.map((it) => `
       <div class="tile" data-item="${it.item}">
-        ${it.thumb ? `<img loading="lazy" src="${esc(sized(it.thumb, 400))}" alt="">` : '<div class="noimg">from Flyp</div>'}
+        ${it.thumb ? `<img loading="lazy" src="${esc(sized(it.thumb, 400))}" alt="">` : '<div class="noimg">synced</div>'}
         <div class="bar"><i class="${it.pipeline === 7 ? 'done' : ''}" style="width:${Math.round(it.pipeline / 7 * 100)}%"></i></div>
         <div class="info">
           <div class="t" title="${esc(it.title)}">${esc(it.title || `Item ${it.item}`)}</div>
@@ -184,7 +184,7 @@ function renderInventory() {
   } else {
     $('#list').innerHTML = `<table><thead><tr><th></th><th>#</th><th>Title</th><th>Type</th><th>Gender</th><th>Size</th><th>Brand</th>
       <th>Price</th><th>Cost</th><th>Stage</th><th>Bin</th><th>Listed</th></tr></thead><tbody>${list.map((it) => `
-      <tr data-item="${it.item}"><td>${it.thumb ? `<img loading="lazy" src="${esc(sized(it.thumb, 200))}" alt="">` : '<div class="noimg">Flyp</div>'}</td><td>${it.source === 'flyp' ? '' : it.item}</td>
+      <tr data-item="${it.item}"><td>${it.thumb ? `<img loading="lazy" src="${esc(sized(it.thumb, 200))}" alt="">` : '<div class="noimg">synced</div>'}</td><td>${it.source === 'flyp' ? '' : it.item}</td>
       <td>${esc(it.title || `Item ${it.item}`)}</td><td>${typeCell(it)}</td><td>${esc(it.gender)}</td><td>${esc(it.size)}</td>
       <td>${esc(it.brand)}</td><td>${money(it.price)}</td><td>${money(it.cost)}</td><td>${stagePill(it)}</td><td>${esc(it.bin)}</td>
       <td>${it.listedAt ? `${days(it.listedAt)} d` : ''}</td></tr>`).join('')}</tbody></table>`;
@@ -217,16 +217,16 @@ async function openDrawer(n) {
   ['#dMeta', '#dListing', '#dDelete'].forEach((s) => { $(s).style.display = fromFlyp ? 'none' : ''; });
   $$('#drawer h3').forEach((h) => { h.style.display = fromFlyp ? 'none' : ''; });
   if (fromFlyp) {
-    $('#dTitle').textContent = it.title || 'Flyp item';
+    $('#dTitle').textContent = it.title || 'Synced item';
     $('#dPhotos').innerHTML = '';
     $('#dActions').style.display = 'none';
     $('#dRetry').hidden = true;
     $('#dFlyp').innerHTML = '';
-    $('#dNotes').innerHTML = `<div class="callout"><b>From Flyp</b>${esc([
+    $('#dNotes').innerHTML = `<div class="callout"><b>Listed elsewhere</b>${esc([
       `Status: ${it.stage}`, it.price !== '' ? `Price: ${money(it.price)}` : '', it.listedAt ? `Created: ${it.listedAt}` : '',
       it.flypListedOn.length ? `Listed on: ${it.flypListedOn.join(', ')}` : '',
       it.soldDate ? `Sold ${it.soldDate} on ${it.soldOn} for ${money(it.soldPrice)}` : '',
-    ].filter(Boolean).join('\n'))}\n\nThis item was listed outside the phone app, so it is read-only here. Edit it in Flyp.</div>`;
+    ].filter(Boolean).join('\n'))}\n\nThis item was listed outside the phone app, so it is read-only here. Edit it on the marketplace.</div>`;
     $('#drawer').hidden = false;
     return;
   }
@@ -277,8 +277,8 @@ function renderMeta(it) {
     const price = prompt('Sold for how much (USD)?', it.price || '');
     if (price === null) return;
     saveMeta({ soldDate: today, soldPrice: price, listedAt: it.listedAt || today }).then(async () => {
-      if (it.status === 'in_depop' && confirm('Also mark it sold and delist it everywhere in Flyp?')) {
-        try { await post(`/api/flyp/delist/${it.item}`); toast('Flyp mark sold & delist queued'); loadState(); } catch (e) { toast(e.message); }
+      if (it.status === 'in_depop' && confirm('Also mark it sold and delist it on your other marketplaces?')) {
+        try { await post(`/api/flyp/delist/${it.item}`); toast('Mark sold & delist queued'); loadState(); } catch (e) { toast(e.message); }
       }
     });
   }));
@@ -324,7 +324,7 @@ function renderDrawerStatus(it) {
   }).join('');
   $$('#dListing [data-l]').forEach((el) => { el.disabled = locked; });
 }
-// Crosslisting through Flyp: only after the seller has published the Depop draft themselves.
+// Marketplace crosslisting: only after the seller has published the Depop draft themselves.
 function renderFlypBox(it, st) {
   const f = it.flyp || {};
   const box = $('#dFlyp');
@@ -332,12 +332,12 @@ function renderFlypBox(it, st) {
   const listed = (f.listedOn || it.flypListedOn || []).map((m) => `<span class="mkt">${esc(m)}</span>`).join('');
   const skipped = Object.entries(f.skipped || {}).map(([m, why]) => `${m}: ${why}`).join('; ');
   if (f.crosslist === 'requested' || f.crosslist === 'running') {
-    box.innerHTML = `<div class="flypBox"><b>Crosslisting in Flyp…</b> to ${esc((f.markets || []).join(', '))}. Watch the Live AI tab.</div>`;
+    box.innerHTML = `<div class="flypBox"><b>Crosslisting…</b> to ${esc((f.markets || []).join(', '))}. Watch the Live AI tab.</div>`;
     return;
   }
   const status = f.crosslist === 'done' ? `<p>Crosslisted ${listed || '(no marketplaces confirmed)'}${skipped ? `<br><span class="muted small">Skipped: ${esc(skipped)}</span>` : ''}</p>`
     : f.crosslist === 'failed' ? `<p class="muted">Last crosslist failed: ${esc(f.note || '')}</p>` : '';
-  box.innerHTML = `<div class="flypBox"><b>Flyp crosslisting</b>${status}
+  box.innerHTML = `<div class="flypBox"><b>Marketplace crosslisting</b>${status}
     <p class="small muted">Publish the draft in Depop first. Then pick marketplaces and crosslist.</p>
     <p class="small muted">Ticked by your selling rules for this price; change them if you like.</p>
     <div class="row">${MARKETS.map(([k, l]) => `<label><input type="checkbox" data-mk="${k}" ${(it.check ? it.check.markets.includes(k) : flyp.markets[k]) ? 'checked' : ''}> ${l}</label>`).join('')}
@@ -350,7 +350,7 @@ function renderFlypBox(it, st) {
   });
 }
 
-// ---------------- Flyp bar ----------------
+// ---------------- Marketplace bar ----------------
 async function loadFlyp() {
   try { flyp = await api('/api/flyp'); renderFlypBar(); } catch {}
 }
@@ -362,14 +362,18 @@ function renderFlypBar() {
   const e = flyp.ext || {};
   $('#extStatus').innerHTML = e.online ? '<span style="color:#2a2">●</span> <span class="muted">extension connected (no AI used)</span>'
     : e.installed ? '<span style="color:#c33">●</span> <span class="muted">extension not reachable: open Chrome</span>'
-    : '<span class="muted">uses Claude: install the Flyp Sync extension (see Help) to sync free</span>';
+    : '<span class="muted">sync reads your marketplaces with Claude</span>';
+  const p = flyp.posh || {};
+  $('#poshStatus').textContent = p.running ? 'poshmark sharing…' : p.total ? `poshmark bot: ${p.total} shared${p.lastRun ? ` (last ${new Date(p.lastRun).toLocaleString()})` : ''}` : 'poshmark bot: never run';
+  $('#poshBtn').disabled = !!p.running;
   $('#flypMarkets').innerHTML = MARKETS.map(([k, l]) => `<label><input type="checkbox" data-gm="${k}" ${flyp.markets[k] ? 'checked' : ''}> ${l}</label>`).join('');
   $$('#flypMarkets [data-gm]').forEach((c) => c.addEventListener('change', async () => {
     const m = Object.fromEntries($$('#flypMarkets [data-gm]').map((x) => [x.dataset.gm, x.checked]));
     try { flyp.markets = (await post('/api/flyp/markets', m)).markets; toast('Default marketplaces saved'); } catch (e) { toast(e.message); }
   }));
 }
-$('#flypSyncBtn').addEventListener('click', async () => { await post('/api/flyp/sync'); toast('Flyp sync queued'); loadFlyp(); loadState(); });
+$('#flypSyncBtn').addEventListener('click', async () => { await post('/api/flyp/sync'); toast('Marketplace sync queued'); loadFlyp(); loadState(); });
+$('#poshBtn').addEventListener('click', async () => { await post('/api/flyp/posh'); toast('Poshmark share bot queued'); loadFlyp(); loadState(); });
 
 function renderMarketStats() {
   const live = orders.filter((o) => o.status !== 'cancelled');
@@ -412,11 +416,11 @@ const thumbHtml = (u) => (u ? `<img src="${esc(sized(u, 200))}" alt="">` : '<div
 async function loadToday() {
   let t;
   try { t = await api('/api/today'); } catch { return; }
-  $('#shipCount').textContent = t.ship.length ? `${t.ship.length} order${t.ship.length === 1 ? '' : 's'}${t.flypSyncedAt ? ` · from Flyp ${new Date(t.flypSyncedAt).toLocaleString()}` : ''}` : '';
+  $('#shipCount').textContent = t.ship.length ? `${t.ship.length} order${t.ship.length === 1 ? '' : 's'}${t.flypSyncedAt ? ` · synced ${new Date(t.flypSyncedAt).toLocaleString()}` : ''}` : '';
   $('#tShip').innerHTML = t.ship.length ? t.ship.map((o) => `<div class="trow">${thumbHtml(o.imageUrl)}
     <div class="tt"><b>${esc(o.title)}</b><span class="muted small">Sold ${esc(o.soldDate)} on <span class="mkt">${esc(o.marketplace)}</span> for ${money(o.price)}${o.bin ? ` · bin <b style="display:inline">${esc(o.bin)}</b>` : ''}</span></div>
     ${o.urgent ? `<span class="pill problem">${o.daysSince} days ago: ship now</span>` : `<span class="pill">${o.daysSince === 0 ? 'today' : `${o.daysSince} day${o.daysSince === 1 ? '' : 's'} ago`}</span>`}</div>`).join('')
-    : '<p class="muted">Nothing waiting to ship (as of the last Sync Flyp).</p>';
+    : '<p class="muted">Nothing waiting to ship (as of the last marketplace sync).</p>';
   $('#tReview').innerHTML = t.review.length ? t.review.map((r) => `<div class="trow" data-open="${r.item}" style="cursor:pointer">${thumbHtml(r.thumb)}
     <div class="tt"><b>${esc(r.title || `Item ${r.item}`)}</b><span class="muted small">${money(r.price)}${r.check && r.check.suggested ? ` · your level ${money(r.check.suggested)}` : ''}</span></div>
     ${r.check && r.check.verdict !== 'ok' ? `<span class="pill stale">${esc(r.check.verdict)}</span>` : ''}</div>`).join('')
@@ -432,7 +436,7 @@ async function loadToday() {
       : '';
   const pb = $('#postedBtn');
   if (pb) pb.addEventListener('click', async () => {
-    if (!confirm('Crosslist every item you have published on Depop?\n\nClaude syncs Flyp, finds the ones you posted (drafts are left alone), Bulk Crosslists them to eBay + Poshmark, then lists each on Vinted one at a time. Posted items move to Listed.')) return;
+    if (!confirm('Crosslist every item you have published on Depop?\n\nClaude checks Depop, lists the posted ones on eBay + Poshmark (drafts are left alone), then lists each on Vinted one at a time. Posted items move to Listed.')) return;
     try { const r = await post('/api/flyp/crosslist-posted'); toast(`Queued ${r.items.length} item(s); Claude checks which are posted`); loadToday(); loadState(); }
     catch (e) { toast(e.message); }
   });
@@ -449,10 +453,11 @@ async function loadRules() {
     if (document.activeElement !== $('#rThreshold')) $('#rThreshold').value = s.channelThreshold;
     if (document.activeElement !== $('#rCostLb')) $('#rCostLb').value = s.costPerLb;
     if (document.activeElement !== $('#rAutoHours')) $('#rAutoHours').value = s.flypAutoHours;
+    if (document.activeElement !== $('#rPoshHours')) $('#rPoshHours').value = s.poshBotHours;
     $('#rNote').textContent = `New items under $${s.channelThreshold} go to Depop, Vinted and Mercari (while slots last); $${s.channelThreshold}+ also go to Poshmark and eBay.`;
   } catch {}
 }
-[['#rMinProfit', 'minProfit'], ['#rThreshold', 'channelThreshold'], ['#rCostLb', 'costPerLb'], ['#rAutoHours', 'flypAutoHours']].forEach(([sel, key]) => $(sel).addEventListener('change', async (e) => {
+[['#rMinProfit', 'minProfit'], ['#rThreshold', 'channelThreshold'], ['#rCostLb', 'costPerLb'], ['#rAutoHours', 'flypAutoHours'], ['#rPoshHours', 'poshBotHours']].forEach(([sel, key]) => $(sel).addEventListener('change', async (e) => {
   try { const s = await post('/api/settings', { [key]: e.target.value }); costRate = s.costPerLb; toast('Selling rules saved'); loadRules(); loadToday(); }
   catch (err) { toast(err.message); }
 }));
@@ -482,14 +487,14 @@ async function loadAnalytics() {
   let a;
   try { a = await api(`/api/analytics?days=${aDays}`); } catch { return; }
   const t = a.totals;
-  $('#aSynced').textContent = (a.usingReport ? `Flyp sales report from ${new Date(a.reportAt).toLocaleString()} (with fees)`
-    : a.syncedAt ? `Flyp orders from ${new Date(a.syncedAt).toLocaleString()} (no fee data yet: Sync Flyp to add it)` : 'Run Sync Flyp to load sales');
+  $('#aSynced').textContent = (a.usingReport ? `Sales report from ${new Date(a.reportAt).toLocaleString()} (with fees)`
+    : a.syncedAt ? `Marketplace orders from ${new Date(a.syncedAt).toLocaleString()} (no fee data yet: sync to add it)` : 'Run a marketplace sync to load sales');
   aLast = a;
   $('#aTotals').innerHTML = [
     [money(t.revenue) || '$0', 'revenue'], [money(t.profit) || '$0', `profit after goods ${money(t.goods) || '$0'} + fees/shipping ${money(t.fees) || '$0'}`],
     [t.sold, 'items sold'], [money(t.avg) || '–', 'average sale price'],
     [t.avgDaysToSell == null ? '–' : `${t.avgDaysToSell} d`, 'average days to sell'],
-    [t.pendingShipping, 'waiting to ship'], [t.cancelled, 'cancelled'], [t.listings, 'active listings in Flyp'],
+    [t.pendingShipping, 'waiting to ship'], [t.cancelled, 'cancelled'], [t.listings, 'active listings on marketplaces'],
   ].map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   const max = Math.max(...a.weeks.map((w) => w.revenue), 1);
   $('#aWeeks').innerHTML = a.weeks.length ? a.weeks.map((w) => `<div class="wk" title="${esc(`Week of ${w.week}: ${w.sold} sold, revenue ${money(w.revenue)}, profit ${money(w.profit)}`)}">
@@ -520,8 +525,8 @@ let aLast = null;
 $('#aExport').addEventListener('click', () => { window.location.href = `/api/analytics.csv?days=${aDays}`; });
 
 // ---------------- Live AI ----------------
-const KIND = { custom: 'Your command', orient: 'Turning photos upright', draft: 'Writing drafts', fill: 'Adding to Depop', crosslist: 'Crosslisting in Flyp', postcross: 'Crosslisting posted items (eBay + Poshmark)',
-  delist: 'Flyp mark sold & delist', sync: 'Reading Flyp items & orders' };
+const KIND = { custom: 'Your command', orient: 'Turning photos upright', draft: 'Writing drafts', fill: 'Adding to Depop', crosslist: 'Crosslisting on marketplaces', postcross: 'Crosslisting posted items (eBay + Poshmark)',
+  delist: 'Mark sold & delist', poshshare: 'Poshmark share bot', sync: 'Reading marketplace listings & sales' };
 const itemsText = (arr) => (arr[0] === 'cmd' ? `${arr.length} waiting` : arr.map((n) => (n === 'all' ? 'all' : `#${n}`)).join(', ') || '—');
 let state = null;
 
@@ -547,8 +552,8 @@ function renderState() {
     if (document.activeElement !== $('#limChrome')) $('#limChrome').value = state.limits.chrome;
   }
   const q = state.queue;
-  const rows = [['Your commands', (q.commands || []).map(() => 'cmd')], ['Turn upright', q.orient], ['Write draft', q.draft], ['Add to Depop', q.fill], ['Crosslist posted (batch)', q.postcross || []], ['Crosslist in Flyp', q.crosslist || []],
-    ['Flyp mark sold', q.delist || []], ['Sync Flyp', q.sync ? ['all'] : []]];
+  const rows = [['Your commands', (q.commands || []).map(() => 'cmd')], ['Turn upright', q.orient], ['Write draft', q.draft], ['Add to Depop', q.fill], ['Crosslist posted (batch)', q.postcross || []], ['Crosslist', q.crosslist || []],
+    ['Mark sold & delist', q.delist || []], ['Poshmark share bot', q.poshshare ? ['all'] : []], ['Marketplace sync', q.sync ? ['all'] : []]];
   $('#queue').innerHTML = rows.some(([, a]) => a.length)
     ? rows.filter(([, a]) => a.length).map(([l, a]) => `<div class="qrow"><span>${l}</span><span>${esc(itemsText(a))}</span></div>`).join('')
     : '<p class="muted">Nothing waiting.</p>';
@@ -574,7 +579,7 @@ function addFeed(ev) {
   while (box.children.length > 600) box.firstChild.remove();
   if ($('#feedFollow').checked) box.scrollTop = box.scrollHeight;
   if (ev.kind === 'run-end' || /command/.test(ev.text)) loadCommands();
-  if (['run-start', 'run-end'].includes(ev.kind) ||/item-\d+ (is in Depop|photos ordered|deleted|crosslisted)|draft item-|Flyp sync/.test(ev.text)) { loadState(); loadInventory(); loadFlyp(); }
+  if (['run-start', 'run-end'].includes(ev.kind) ||/item-\d+ (is in Depop|photos ordered|deleted|crosslisted)|draft item-|marketplace sync|share bot/.test(ev.text)) { loadState(); loadInventory(); loadFlyp(); }
 }
 $('#feedTools').addEventListener('change', (e) => $('#feed').classList.toggle('hideTools', !e.target.checked));
 
@@ -586,7 +591,7 @@ function connectFeed() {
 }
 
 // ---------------- Ask Claude + models ----------------
-const STEPS = [['orient', 'Turning photos upright'], ['draft', 'Writing drafts'], ['fill', 'Adding to Depop'], ['flyp', 'Flyp crosslist & delist'], ['sync', 'Sync Flyp'], ['custom', 'Your commands']];
+const STEPS = [['orient', 'Turning photos upright'], ['draft', 'Writing drafts'], ['fill', 'Adding to Depop'], ['flyp', 'Crosslist & delist'], ['sync', 'Marketplace sync'], ['custom', 'Your commands']];
 let modelsNow = {};
 
 async function loadCommands() {
@@ -641,8 +646,10 @@ $$('#gemPick button').forEach((b) => b.addEventListener('click', () => {
   $('#gemHint').innerHTML = gem === 'baseline'
     ? 'Add rules you want on every item under <b>### Standing corrections</b>, one bullet each.'
     : gem === 'market' ? 'What drives resale prices, category baselines, brand tiers, and how to price with no direct comps. Read by every draft.'
-    : gem === 'flyp' ? 'Steps Claude follows in Flyp: crosslisting (Vinted one at a time), mark sold & delist, and reading items/orders.'
-      : 'Step-by-step notes Claude follows when it creates the Depop draft in Chrome.';
+    : gem === 'mpSync' ? 'Read-only runbook for marketplace syncs: what each marketplace page is read and what _sync-incoming.json gets written.'
+      : gem.startsWith('mp') ? 'Steps Claude follows for this marketplace when listing, delisting and checking for duplicates.'
+        : gem === 'flyp' ? 'Steps Claude follows on every marketplace run: dup checks, filling from draft.json, done checks, never-rules.'
+          : 'Step-by-step notes Claude follows when it creates the Depop draft in Chrome.';
   loadGem();
 }));
 async function loadGem() {

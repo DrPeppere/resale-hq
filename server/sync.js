@@ -12,7 +12,7 @@ const path = require('path');
 // Files that sync. Everything else (upright/, final/, contact sheets, error markers, run logs, settings) is per
 // computer and gets rebuilt where needed.
 const ITEM_FILE = /^item-(\d{3,})\/(photo-\d+\.jpg|note\.txt|draft\.json|inventory\.json|orientation\.json|orientation-check\.json|owner\.json)$/;
-const GLOBAL_FILE = /^(_flyp-sync\.json|_phone-view\.json)$/;
+const GLOBAL_FILE = /^(_flyp-sync\.json|_sync\.json|_phone-view\.json)$/;
 const allowed = (p) => typeof p === 'string' && (ITEM_FILE.test(p) || GLOBAL_FILE.test(p));
 
 // This computer's identity lives outside the project folder, so copying the folder to a laptop doesn't clone it.

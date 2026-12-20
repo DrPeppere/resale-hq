@@ -14,10 +14,11 @@ you review it on the phone or computer → Claude creates the Depop **draft** in
 | `server/` | The receiver: phone uploads, the AI runner, and the computer dashboard (`server/public`). |
 | `gem/baseline.md` | The listing writer's instructions (the "Gem"). Editable in the dashboard's Instructions tab. |
 | `gem/depop-playbook.md` | Steps Claude follows to create a Depop draft in Chrome. |
+| `gem/marketplaces/` | Steps Claude follows on each marketplace (eBay, Poshmark, Vinted, Mercari, shared rules, sync). Editable in the Instructions tab. |
 | `inbox/` | Your items: `item-NNN/` holds photos, `note.txt`, `draft.json`, `inventory.json`. Deleted items go to `inbox/_deleted`. |
 | `app/` | Source of the Android phone app (built with Expo). |
 | `CLAUDE.md` | Instructions for Claude Code on any computer: open Claude Code in this folder and ask for help if something breaks. |
-| `extension/` | **Flyp Sync** Chrome extension: does Sync Flyp without Claude (free, about 30 seconds). Load it once per computer (below). |
+| `extension/` | Optional **Flyp Sync** Chrome extension: reports Flyp rows without Claude (free). Load it once per computer (below). |
 
 ## Daily use
 
@@ -26,10 +27,11 @@ you review it on the phone or computer → Claude creates the Depop **draft** in
 3. Shoot an item (up to 8 photos, optional note), tap **Next item**. Repeat. Items are saved on the phone and copied
    to every Resale HQ computer on the same Wi-Fi (phone → **Computers** shows which).
 4. Review drafts on the phone (**Drafts**) or the dashboard (click an item). **Approve** sends it to Depop drafts.
-5. Publish it in Depop yourself, then tap **I published it on Depop → Crosslist** (phone or dashboard). Claude uses
-   Flyp to crosslist it to the ticked marketplaces (Poshmark, Vinted, eBay, Mercari; Vinted one at a time).
-6. **Sync Flyp** on the Inventory tab pulls your Flyp items and sales in (the extension also does it every 6 hours by
-   itself). **Mark sold** can also delist it in Flyp.
+5. Publish it in Depop yourself, then tap **I published it on Depop → Crosslist** (phone or dashboard). Claude lists
+   it on the ticked marketplaces (Poshmark, Vinted, eBay, Mercari) in Chrome.
+6. **Sync marketplaces** on the Inventory tab reads your marketplace listings and sales in (also on a timer you set
+   under Selling rules). **Mark sold** can also delist it on your other marketplaces. **Share Poshmark closet**
+   re-shares your Poshmark listings to keep them near the top of feeds.
 
 The **Live AI** tab shows what Claude is doing, the queue, failures with **Retry**, run cost, and a **Pause** switch.
 Each item gets its own Claude run as soon as it's ready (up to 4 at once, 2 of them in Chrome; change it under
@@ -49,13 +51,13 @@ its **Download/Resale HQ** folder; pick that folder once under phone → Compute
 
 1. Copy this whole folder (or unzip the download). `inbox/` can stay empty: the phone fills it on first sync.
 2. Install [Node.js](https://nodejs.org) LTS and [Claude Code](https://claude.com/claude-code); run `claude` once and sign in.
-3. In Chrome install **Claude in Chrome** and sign in to Depop.
+3. In Chrome install **Claude in Chrome** and sign in to Depop and your marketplaces (eBay, Poshmark, Vinted, Mercari).
 4. Run `setup.bat`, then open `Resale HQ.exe` (right-click → Send to → Desktop for a shortcut).
    Allow it on **Private** networks if Windows Firewall asks, or the phone can't connect.
    `Resale HQ.exe` must stay inside this folder; it finds `server`, `gem` and `inbox` next to itself.
 5. On the phone: **Computers** → **Find computers on this Wi-Fi** (or type the address the dashboard's Help tab shows).
-6. Flyp Sync extension: in Chrome open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and
-   pick this folder's `extension` folder. Stay signed in to Flyp in that Chrome.
+6. Optional — Flyp Sync extension: in Chrome open `chrome://extensions`, turn on **Developer mode**, click **Load
+   unpacked** and pick this folder's `extension` folder. Stay signed in to Flyp in that Chrome.
 
 Several computers can run at once: the phone keeps them all in sync and gives each item's AI work to one of them.
 
