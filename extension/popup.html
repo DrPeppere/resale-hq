@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px/1.4 system-ui, sans-serif; width: 280px; margin: 0; padding: 14px; color: #222; }
+  h1 { font-size: 14px; margin: 0 0 8px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #c33; margin-right: 6px; }
+  .dot.on { background: #2a2; }
+  p { margin: 6px 0; }
+  .muted { color: #777; font-size: 12px; }
+  button { width: 100%; padding: 8px; margin-top: 8px; font-weight: 600; border: 0; border-radius: 6px; background: #222; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  details { margin-top: 10px; }
+  input { width: 100%; box-sizing: border-box; padding: 5px; margin-top: 4px; }
+</style>
+</head>
+<body>
+  <h1>Flyp Sync</h1>
+  <p><span id="dot" class="dot"></span><span id="conn">checking…</span></p>
+  <p id="note"></p>
+  <p id="last" class="muted"></p>
+  <button id="sync">Sync now</button>
+  <details>
+    <summary class="muted">Receiver address</summary>
+    <input id="base" placeholder="http://127.0.0.1:8790">
+    <p class="muted">Leave blank for this PC. Saved when you close this box.</p>
+  </details>
+  <script src="popup.js"></script>
+</body>
+</html>

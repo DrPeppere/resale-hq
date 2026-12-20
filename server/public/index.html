@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resale HQ</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="/icon.svg" alt=""> Resale HQ</div>
+  <nav id="tabs">
+    <button data-tab="today">Today</button>
+    <button data-tab="inventory" class="on">Inventory</button>
+    <button data-tab="analytics">Analytics</button>
+    <button data-tab="live">Live AI <span id="liveDot" class="dot"></span></button>
+    <button data-tab="instructions">Instructions</button>
+    <button data-tab="help">Help</button>
+  </nav>
+  <div id="conn" class="conn" title="Connection to the receiver"><span class="dot"></span><span>connecting…</span></div>
+</header>
+
+<div id="updateBar" class="updateBar" hidden></div>
+<main>
+  <!-- ============ Today ============ -->
+  <section id="tab-today" class="tab">
+    <div class="card"><h3>Ship today <span id="shipCount" class="muted small"></span></h3><div id="tShip"></div></div>
+    <div class="aGrid">
+      <div class="card"><h3>Drafts to review</h3><div id="tReview"></div></div>
+      <div class="card"><h3>Ready to crosslist</h3><p class="muted small">Publish them in Depop first, then press the button. Claude finds the ones you posted, Bulk Crosslists them to eBay + Poshmark, then lists each on Vinted.</p>
+        <div id="tPosted" style="margin:6px 0 10px"></div><div id="tCross"></div></div>
+      <div class="card"><h3>Needs attention</h3><div id="tStuck"></div></div>
+    </div>
+    <div class="card">
+      <h3>Selling rules</h3>
+      <p class="muted small">Used for the price check on new drafts and for which marketplaces new items go to. Items already listed are never changed.</p>
+      <div class="form grid3">
+        <label>Minimum profit per item ($) <input id="rMinProfit" type="number" step="0.5" min="0"></label>
+        <label>Skip Poshmark &amp; eBay below ($) <input id="rThreshold" type="number" step="1" min="1"></label>
+        <label>Stock cost per pound ($) <input id="rCostLb" type="number" step="0.01" min="0"></label>
+        <label>Auto-sync Flyp every (hours, 0 = off) <input id="rAutoHours" type="number" step="1" min="0" max="168"></label>
+      </div>
+      <p class="muted small" id="rNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ Inventory ============ -->
+  <section id="tab-inventory" class="tab on">
+    <div id="stats" class="stats"></div>
+    <div class="card flypBar">
+      <b>Flyp</b>
+      <span id="flypSync" class="muted small"></span>
+      <button id="flypSyncBtn">Sync Flyp</button>
+      <span id="extStatus" class="small"></span>
+      <span class="muted small">Crosslist to:</span>
+      <span id="flypMarkets" class="row"></span>
+      <span class="muted small" style="margin-left:auto">Stock cost $/lb</span>
+      <input id="costPerLb" type="number" step="0.01" min="0" style="width:80px">
+    </div>
+    <div id="mktStats"></div>
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search title, brand, size, bin, notes…">
+      <select id="fType"><option value="">All types</option></select>
+      <select id="fGender"><option value="">All genders</option></select>
+      <select id="fSource"><option value="">Phone + Flyp items</option><option value="phone">Phone items only</option><option value="flyp">From Flyp only</option></select>
+      <select id="fSort">
+        <option value="new">Newest first</option>
+        <option value="old">Oldest first</option>
+        <option value="priceHi">Price high → low</option>
+        <option value="priceLo">Price low → high</option>
+        <option value="brand">Brand A → Z</option>
+        <option value="age">Longest listed</option>
+      </select>
+      <div class="seg" id="view">
+        <button data-view="grid" class="on">Grid</button><button data-view="table">Table</button>
+      </div>
+    </div>
+    <div class="chips" id="fStage"></div>
+    <div id="list"></div>
+  </section>
+
+  <!-- ============ Analytics ============ -->
+  <section id="tab-analytics" class="tab">
+    <div class="row" style="margin-bottom:12px">
+      <div class="seg" id="aRange">
+        <button data-days="7">7 days</button><button data-days="30" class="on">30 days</button>
+        <button data-days="90">90 days</button><button data-days="365">1 year</button><button data-days="0">All time</button>
+      </div>
+      <span id="aSynced" class="muted small"></span>
+      <button id="aExport" style="margin-left:auto">Export CSV</button>
+    </div>
+    <div id="aTotals" class="stats"></div>
+    <div class="card"><h3>Revenue &amp; profit by week</h3><div id="aWeeks" class="chart"></div></div>
+    <div class="aGrid">
+      <div class="card"><h3>By marketplace</h3><div id="aMarket"></div></div>
+      <div class="card"><h3>By type</h3><div id="aType"></div></div>
+      <div class="card"><h3>By gender</h3><div id="aGender"></div></div>
+    </div>
+    <div class="card">
+      <h3>Sourcing scorecard: what to buy</h3>
+      <p class="muted small">From your own sales. Profit per pound = typical sale price after fees, minus what that weight costs you, divided by
+        the weight. Sell-through = sold ÷ (sold + still listed).</p>
+      <div class="aGrid"><div><h3>By type</h3><div id="sType"></div></div><div><h3>By brand (2+ sales)</h3><div id="sBrand"></div></div></div>
+    </div>
+    <div class="card"><h3>Recent sales</h3><div id="aRecent"></div></div>
+    <p class="muted small">Sales come from your Flyp orders (all marketplaces; cancelled orders left out). Profit uses each item's
+      estimated cost (weight × your $/lb), or the cost you typed for phone items. Press Sync Flyp on the Inventory tab to refresh.</p>
+  </section>
+
+  <!-- ============ Live AI ============ -->
+  <section id="tab-live" class="tab">
+    <div class="card">
+      <h3>Ask Claude</h3>
+      <textarea id="cmdText" rows="3" placeholder="e.g. Lower the price of every listed tee older than 30 days by $2 in the drafts · Which brands sell fastest on Vinted? · Set the bin of items 6-9 to Shelf A"></textarea>
+      <div class="row" style="margin-top:8px">
+        <label class="small"><input type="checkbox" id="cmdChrome"> Let it use Chrome (Depop, Flyp)</label>
+        <span class="muted small" id="cmdModel"></span>
+        <button class="primary" id="cmdSend" style="margin-left:auto">Send to Claude</button>
+      </div>
+      <div id="cmdList"></div>
+    </div>
+    <div class="card">
+      <h3>AI models</h3>
+      <p class="muted small">Which Claude model and effort each step uses. Sonnet + medium is the default everywhere. Higher effort or Opus is
+        more careful but uses more of your plan; Haiku is cheapest but unreliable at clicking through websites.</p>
+      <div id="models" class="form grid3"></div>
+      <h3>Runs at the same time</h3>
+      <p class="muted small">Each item gets its own Claude as soon as it's ready, instead of waiting in line. More at once is faster but
+        uses your plan's limits faster too. Chrome runs (adding to Depop, Flyp) share one browser, so keep that number small.
+        Flyp jobs always go one at a time.</p>
+      <div class="form grid3">
+        <label>Claude runs at once (1-8) <input id="limTotal" type="number" min="1" max="8" step="1"></label>
+        <label>Of those, in Chrome (1-8) <input id="limChrome" type="number" min="1" max="8" step="1"></label>
+      </div>
+    </div>
+    <div class="liveGrid">
+      <div class="card" id="nowCard"></div>
+      <div class="card"><h3>Queue</h3><div id="queue"></div></div>
+      <div class="card"><h3>Needs a retry</h3><div id="failed"></div></div>
+    </div>
+    <div class="card feedCard">
+      <div class="feedHead"><h3>Live feed</h3>
+        <label class="small"><input type="checkbox" id="feedTools" checked> show tool steps</label>
+        <label class="small"><input type="checkbox" id="feedFollow" checked> follow</label>
+      </div>
+      <div id="feed" class="feed"></div>
+    </div>
+    <div class="card"><h3>Recent runs</h3><div id="runs"></div></div>
+  </section>
+
+  <!-- ============ Instructions ============ -->
+  <section id="tab-instructions" class="tab">
+    <p class="muted">These files steer Claude. Every run reads them fresh, so a save takes effect on the next item.
+      The previous version is kept as a <code>.bak</code> file next to it. They can only be saved on the PC that runs the receiver.</p>
+    <div class="seg" id="gemPick"><button data-gem="baseline" class="on">Listing writer (the Gem)</button><button data-gem="playbook">Depop playbook</button><button data-gem="flyp">Flyp playbook</button><button data-gem="market">Market guide</button></div>
+    <p class="muted small" id="gemHint">Add rules you want on every item under <b>### Standing corrections</b>, one bullet each.</p>
+    <textarea id="gemText" spellcheck="false"></textarea>
+    <div class="row"><button class="primary" id="gemSave">Save</button><span id="gemMsg" class="muted"></span></div>
+  </section>
+
+  <!-- ============ Help ============ -->
+  <section id="tab-help" class="tab help">
+    <div id="helpConnect" class="card"></div>
+
+    <div class="card">
+      <h2>How the pipeline works</h2>
+      <ol>
+        <li><b>Shoot</b> — In the phone app take up to 8 photos, add an optional note, tap <b>Next item</b>. The item is saved on the phone
+          (no Wi-Fi needed) and copied to a computer as soon as one is on the same Wi-Fi.</li>
+        <li><b>Upright</b> — Claude (Opus) looks at a contact sheet and turns each photo the right way up.</li>
+        <li><b>Draft</b> — Claude (Sonnet) reads the photos and note, writes the title, description, hashtags, keywords,
+          picks the photo order, and researches pricing.</li>
+        <li><b>Review</b> — The draft shows on your phone (Drafts) and here (click the item). Edit, then <b>Approve</b> or <b>Ask for changes</b>.</li>
+        <li><b>Depop</b> — On approve, Claude drives Chrome and creates a Depop <i>draft</i>. It never posts; you post it yourself.</li>
+        <li><b>Track</b> — Mark it listed when you post, and sold when it sells, to get profit and stale-item numbers here.</li>
+      </ol>
+      <p class="muted">Claude only runs when there is work. Each item gets its own run as soon as it is ready, several at once (Live AI → Runs at the same time). Watch it on the <b>Live AI</b> tab; <b>Pause</b> stops new runs.
+        Every step uses Sonnet at medium effort by default (change it under <b>AI models</b>). Photo orientation gets a second
+        checking pass that corrects any photo still sideways.</p>
+      <p class="muted"><b>Ask Claude</b> (Live AI tab) runs any instruction you type, for example editing drafts in bulk, answering questions
+        about your sales, or (with "Let it use Chrome") doing something in Depop or Flyp. It never posts, deletes, buys or answers offers.
+        Commands can only be sent from this PC.</p>
+    </div>
+
+    <div class="card">
+      <h2>Using the inventory</h2>
+      <ul>
+        <li>Filter by type, men's/women's, stage, or search. Click any item to open it.</li>
+        <li><b>Type</b> and <b>gender</b> are filled by Claude on new drafts. Older items are guessed from the title (shown in <i>italics</i>) until you set them.</li>
+        <li><b>Bin</b> is where the item physically is (shelf, box, rack). Search finds it.</li>
+        <li><b>Cost</b> is worked out from weight: estimated pounds × your stock price per pound (set in the Flyp bar, default $2.35/lb).
+          Claude estimates the weight on new drafts; older and Flyp items use a typical weight for their type. Type a real weight or cost on an item to override it.</li>
+        <li>Items listed more than 30 days without selling are flagged <span class="pill stale">stale</span>.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Phone sync: the phone holds your items</h2>
+      <ul>
+        <li>Every item lives on the phone. Each computer running Resale HQ gets a full copy whenever the phone is on the same
+          Wi-Fi, every few seconds, both ways. Desktop and laptop stay up to date through the phone, so you can use either.</li>
+        <li>On the phone, tap the bar at the top (<b>Computers</b>) to see which computers it syncs with, find new ones on the Wi-Fi, or type an address.</li>
+        <li>Approving, editing, rotating or deleting on the phone works without Wi-Fi; it reaches the computers next time they meet.</li>
+        <li>Each item's AI work is done by one computer (the first one the phone reached). If that computer is away for 15 minutes,
+          the phone hands the item to one that's here. Nothing is worked on twice.</li>
+        <li>Sold items keep small thumbnails on the phone to save space; the computers keep the full photos.</li>
+        <li>Deleted items are never thrown away on a computer: they go to <code>inbox\_deleted</code>.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Updating: install or update from your phone</h2>
+      <ul>
+        <li>The phone carries the newest computer app. It picks it up from any up-to-date computer over Wi-Fi and saves it in its
+          <b>Download → Resale HQ</b> folder (choose that folder once: phone → Computers → Computer app).</li>
+        <li><b>Update this computer:</b> keep Resale HQ open and plug the phone in (unlocked, USB mode <b>File transfer</b>).
+          A yellow bar appears at the top: <b>Update from your phone</b>. Your items stay; any instruction file you edited is kept as a
+          <code>.before-update</code> copy. The app closes and reopens.</li>
+        <li><b>New computer:</b> plug the phone in, open it in File Explorer → Internal shared storage → Download → Resale HQ,
+          copy <code>resale-hq.zip</code>, unzip it, and follow <code>HOW-TO-INSTALL.txt</code>.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Move it to another computer (laptop)</h2>
+      <ol>
+        <li>Copy the whole <code>resale-hq</code> folder or download the zip. You don't need to copy <code>inbox</code>: the phone fills it on first sync.</li>
+        <li>On the laptop install <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a> (LTS) and Claude Code, then run <code>claude</code> once in a terminal and sign in.</li>
+        <li>In Chrome, install the <b>Claude in Chrome</b> extension and sign in to Depop (needed for the Depop step).</li>
+        <li>Double-click <code>setup.bat</code> in the folder. It checks everything and installs what the receiver needs.</li>
+        <li>Open <code>Resale HQ.exe</code> (keep it inside the folder). Allow it on Private networks if Windows Firewall asks.
+          On the phone: Computers → <b>Find computers on this Wi-Fi</b> (or type the address this page shows).</li>
+        <li>If something breaks and you can't reach the original chat, open Claude Code in this folder: <code>CLAUDE.md</code> explains the whole app to it.</li>
+      </ol>
+      <p class="muted">Both computers can run at once; the phone keeps them in step and splits the AI work.</p>
+    </div>
+
+    <div class="card">
+      <h2>The desktop app</h2>
+      <ul>
+        <li><b>Resale HQ.exe</b> (in the resale-hq folder, with Desktop and Start menu shortcuts) runs the receiver and this window together.</li>
+        <li>Closing the window keeps it running in the system tray, so the phone stays connected and drafts keep flowing. Click the tray icon to reopen.</li>
+        <li>Right-click the tray icon for <b>Start with Windows</b>, the receiver log, the project folder, and <b>Quit</b> (stops the receiver).</li>
+        <li>You can still open <code>http://localhost:8790</code> in a browser, or from another device on the Wi-Fi at the address above.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Troubleshooting</h2>
+      <dl>
+        <dt>Phone dot is red</dt><dd>The receiver window is closed, the PC is asleep, the phone is on another Wi-Fi, or the PC's address changed. Compare the address in the phone app with the one at the top of this page.</dd>
+        <dt>"Draft failed" / "Depop step failed"</dt><dd>Open <b>Live AI</b>, read the last feed lines, then press <b>Retry</b>. Depop failures are often a sign-in prompt or the Claude in Chrome extension being disconnected.</dd>
+        <dt>Photos sideways</dt><dd>Use ↻ on the photo (phone or here). It only changes the copy that goes to Depop.</dd>
+        <dt>Claude not starting</dt><dd>Run <code>claude</code> in a terminal; if it asks you to log in, do so, then Retry.</dd>
+        <dt>Deleted something by mistake</dt><dd>Deleted items move to <code>inbox\_deleted</code>. Move the folder back into <code>inbox</code> and restart the receiver.</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h2>Flyp (crosslisting)</h2>
+      <ol>
+        <li>After an item reaches your Depop drafts, <b>publish it in Depop yourself</b>.</li>
+        <li>Then tap <b>I published it on Depop → Crosslist</b> (phone: open the item in Drafts; computer: open the item).
+          Claude opens Flyp in Chrome, runs Sync items so the Depop listing is imported, and crosslists it to the ticked marketplaces.
+          Vinted is listed separately, one item at a time, because Flyp's Bulk Crosslist doesn't support it.</li>
+        <li>Default marketplaces are the checkboxes in the Flyp bar on the Inventory tab. Mercari is off by default (100-listing limit). You can change them per item before crosslisting.</li>
+        <li><b>Sync Flyp</b> is done by the <b>Flyp Sync Chrome extension</b> (no AI, no tokens; setup below). It opens Flyp in a background tab, reads your items, photos and orders (read-only),
+          sends them to this app, and clicks Flyp's <b>Export data</b>. The "Flyp sales report" spreadsheet lands in Downloads and the receiver imports it within seconds (filed in <code>inbox\_flyp-imports</code>).
+          It also syncs by itself every few hours while Chrome is open (Today tab → Selling rules → Auto-sync). Without the extension, Sync Flyp falls back to a Claude run, which uses tokens.
+          You can also click Export data in Flyp yourself any time. The sales report adds marketplace fees and shipping to the <b>Analytics</b> tab.</li>
+        <li><b>Mark sold today</b> on an item offers to mark it sold &amp; delist it everywhere in Flyp too.</li>
+      </ol>
+      <p class="muted">Claude never deletes items, accepts offers or buys labels in Flyp. Edit its steps in Instructions → Flyp playbook file (<code>gem\flyp-playbook.md</code>).</p>
+    </div>
+
+    <div class="card">
+      <h2>Set up the Flyp Sync extension (once per computer)</h2>
+      <ol>
+        <li>In Chrome, open <code>chrome://extensions</code> and turn on <b>Developer mode</b> (top right).</li>
+        <li>Click <b>Load unpacked</b> and choose the <code>extension</code> folder inside the Resale HQ folder (on this PC: <code>C:\Users\2pack\resale-hq\extension</code>).</li>
+        <li>Stay signed in to Flyp in that Chrome. Within 30 seconds the Flyp bar on the Inventory tab shows <b>● extension connected</b>.</li>
+        <li>Optional: pin it (puzzle icon → pin) to see its status and a <b>Sync now</b> button.</li>
+      </ol>
+      <p class="muted">It only reads Flyp and clicks Flyp's page-size, Next Page and Export data buttons. It never edits, delists or deletes anything. If Flyp changes its page layout and a sync fails, the reason shows next to Sync Flyp.</p>
+    </div>
+
+    <div class="card">
+      <h2>Planned</h2>
+      <ul>
+        <li>Price-drop suggestions for stale items, bulk approve, AI cost per item, backup/export to CSV.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<!-- ============ Item drawer ============ -->
+<div id="drawer" class="drawer" hidden>
+  <div class="drawerBody">
+    <div class="drawerHead">
+      <h2 id="dTitle">Item</h2>
+      <div class="row">
+        <button id="dRetry" class="ghost" hidden>Retry AI step</button>
+        <button id="dDelete" class="danger">Delete</button>
+        <button id="dClose" class="ghost">Close ✕</button>
+      </div>
+    </div>
+    <div id="dPhotos" class="photos"></div>
+    <div id="dNotes"></div>
+
+    <div id="dFlyp"></div>
+    <h3>Inventory</h3>
+    <div class="form grid3" id="dMeta"></div>
+
+    <h3>Listing <span id="dStatus" class="pill"></span></h3>
+    <div class="actions" id="dActions">
+      <input id="dFeedback" placeholder="Want changes? e.g. mention the small stain, lower the price">
+      <button id="dAsk" class="ghost">Ask for changes</button>
+      <button id="dApprove" class="primary">Approve → Depop</button>
+    </div>
+    <div class="form" id="dListing"></div>
+    <p class="muted small">Approving saves your edits and queues the Depop draft. Nothing is posted.</p>
+  </div>
+</div>
+<div id="lightbox" class="lightbox" hidden><img alt=""></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

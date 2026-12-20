@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Resale HQ: Flyp Sync",
+  "version": "1.0.0",
+  "description": "Reads your Flyp items, orders and sales report and sends them to the Resale HQ app on this PC. Read-only: it never changes anything in Flyp.",
+  "permissions": ["alarms", "scripting", "tabs", "storage"],
+  "host_permissions": [
+    "https://tools.joinflyp.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Flyp Sync", "default_popup": "popup.html" }
+}

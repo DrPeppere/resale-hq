@@ -1,0 +1,23 @@
+# Your items, sales data, settings and run logs: never in git
+inbox/
+
+# Built files (too big for git; rebuild with desktop/ and release/build.js)
+Resale HQ.exe
+desktop/dist/
+release/*.zip
+release/*.tmp*
+release/version.json
+
+# Downloaded tools (adb) and phone APKs
+tools/
+
+# Dependencies and caches
+node_modules/
+.expo/
+.thumbs/
+*.tmp
+*.bak
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

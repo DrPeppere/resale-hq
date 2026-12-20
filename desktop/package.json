@@ -1,0 +1,35 @@
+{
+  "name": "resale-hq-desktop",
+  "productName": "Resale HQ",
+  "version": "1.0.0",
+  "description": "Desktop app for Resale HQ: runs the receiver and shows the dashboard in its own window.",
+  "main": "main.js",
+  "author": "2packpepper",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.twopack.resalehq.desktop",
+    "productName": "Resale HQ",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "icon.png"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "icon.png"
+    },
+    "portable": {
+      "artifactName": "Resale HQ.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.2.1",
+    "electron-builder": "^26.18.0"
+  }
+}
