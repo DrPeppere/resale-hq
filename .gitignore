@@ -3,6 +3,7 @@ inbox/
 
 # Built files (too big for git; rebuild with desktop/ and release/build.js)
 Resale HQ.exe
+HOW-TO-INSTALL.txt
 desktop/dist/
 release/*.zip
 release/*.tmp*

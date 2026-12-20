@@ -664,6 +664,11 @@ http.createServer((req, res) => {
     updater.updateFromUsb().then((ver) => json(res, 200, { ok: true, version: ver }), (e) => json(res, 409, { ok: false, error: e.message }));
     return;
   }
+  if (req.method === 'POST' && url.pathname === '/api/update/remote') {
+    if (!isLocal(req)) return json(res, 403, { ok: false, error: 'updates can only be started on this computer' });
+    updater.updateFromRemote().then((ver) => json(res, 200, { ok: true, version: ver }), (e) => json(res, 409, { ok: false, error: e.message }));
+    return;
+  }
 
   // ---- Computer dashboard ----
   if (req.method === 'GET' && STATIC[url.pathname]) {

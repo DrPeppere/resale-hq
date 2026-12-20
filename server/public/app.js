@@ -671,18 +671,31 @@ async function loadInfo() {
       <p>On the phone tap the bar at the top (<b>Computers</b>) → <b>Find computers on this Wi-Fi</b>, or type this address there:</p>
       ${addrs.map((a) => `<div class="addr">${esc(a)}</div>`).join('') || '<p>No network address found. Is this PC on Wi-Fi?</p>'}
       <p class="muted small">Items are saved in <code>${esc(info.inbox)}</code>. The phone and this computer must be on the same Wi-Fi.</p>
-      <p class="muted small">This computer runs Resale HQ <b>${esc(up.version || '?')}</b>. To install it on another computer or update one,
-        plug the phone into that computer: the package is in the phone's <code>Download\\Resale HQ</code> folder (Help → Updating).</p>`;
+      <p class="muted small">This computer runs Resale HQ <b>${esc(up.version || '?')}</b>. It checks GitHub on startup and updates itself
+        when a newer build is published; without internet, plug the phone into that computer (package in <code>Download\\Resale HQ</code>).</p>`;
   } catch {}
 }
 
-// ---------------- Update from the phone (USB) ----------------
+// ---------------- Updates (GitHub auto-update, phone over USB) ----------------
 async function loadUpdate() {
   let u;
   try { u = await api('/api/update'); } catch { return; }
   const bar = $('#updateBar');
   if (u.status === 'copying' || u.status === 'installing') {
     bar.hidden = false; bar.innerHTML = `<span>${esc(u.note)}</span>`; return;
+  }
+  if (u.remote && u.remote.newer) {
+    bar.hidden = false;
+    bar.innerHTML = `<span>GitHub has Resale HQ <b>${esc(u.remote.version)}</b> (this computer has ${esc(u.version)}).
+      Your items are kept; instruction files you edited are backed up.${u.status === 'failed' ? ` <i>Last try failed: ${esc(u.note)}</i>` : ''}</span>
+      <button class="primary" id="updateRemoteBtn">Update from GitHub</button>`;
+    $('#updateRemoteBtn').addEventListener('click', async () => {
+      $('#updateRemoteBtn').disabled = true;
+      try { await post('/api/update/remote'); toast('Updating… Resale HQ will close and reopen'); }
+      catch (e) { toast(e.message); }
+      loadUpdate();
+    });
+    return;
   }
   if (u.usb && u.usb.newer) {
     bar.hidden = false;

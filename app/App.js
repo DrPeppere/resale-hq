@@ -143,6 +143,7 @@ export default function App() {
       refresh();
       unsub = store.subscribe(refresh);
       sync.start();
+      pkg.offerRemote(); // GitHub: grab the newest computer-app release (works away from any computer).
     });
     const off = sync.onStatus(setSyncStatus);
     const offPkg = pkg.onPkg(setPkgInfo);
@@ -388,12 +389,13 @@ export default function App() {
 
           <Text style={[styles.sheetTitle, { fontSize: 17, marginTop: 28 }]}>Computer app</Text>
           <Text style={styles.sheetHint}>
-            The phone carries the newest Resale HQ for computers. Plug the phone into a computer (USB mode: File transfer):
-            one that has Resale HQ offers to update itself; on a new one, copy resale-hq.zip from the phone's
-            Download/Resale HQ folder and unzip it.
+            The phone carries the newest Resale HQ for computers. It checks GitHub on startup (and when you tap
+            Check GitHub below), and also takes it from a computer over Wi-Fi. Plug the phone into a computer
+            (USB mode: File transfer): one that has Resale HQ offers to update itself; on a new one, copy
+            resale-hq.zip from the phone's Download/Resale HQ folder and unzip it.
           </Text>
           <Text style={[styles.pcName, { fontSize: 14, marginTop: 8 }]}>
-            {pkgInfo.version ? `On this phone: version ${pkgInfo.version}` : 'Not on the phone yet. It comes from a computer over Wi-Fi.'}
+            {pkgInfo.version ? `On this phone: version ${pkgInfo.version}` : 'Not on the phone yet. Tap Check GitHub below.'}
           </Text>
           {pkgInfo.version ? (
             <Text style={styles.sheetHint}>
@@ -404,6 +406,10 @@ export default function App() {
           ) : null}
           {pkgInfo.note ? <Text style={pkgInfo.state === 'error' ? styles.error : styles.sheetHint}>{pkgInfo.note}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <TouchableOpacity style={[styles.btn, { flex: 1, alignItems: 'center' }]}
+              onPress={() => pkg.offerRemote().catch(() => Alert.alert('GitHub', 'Could not check for a new version.'))}>
+              <Text style={styles.btnText}>Check GitHub</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={[styles.btn, { flex: 1, alignItems: 'center' }]}
               onPress={() => pkg.chooseFolder().catch((e) => Alert.alert('Folder not set', e.message))}>
               <Text style={styles.btnText}>{pkgInfo.folder ? 'Change folder' : 'Choose folder'}</Text>

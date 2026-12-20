@@ -37,10 +37,14 @@ The **Live AI** tab shows what Claude is doing, the queue, failures with **Retry
 Each item gets its own Claude run as soon as it's ready (up to 4 at once, 2 of them in Chrome; change it under
 **Runs at the same time**).
 
-## Installing or updating from the phone
+## Installing or updating
 
-The phone carries the newest computer app (it picks it up from any up-to-date computer over Wi-Fi and keeps it in
-its **Download/Resale HQ** folder; pick that folder once under phone → Computers → Computer app).
+Resale HQ updates itself from GitHub: every build is published as a GitHub release, each computer checks
+`releases/latest` on startup (and every 30 minutes) and updates itself, and the phone app checks the same on
+start so it always carries the newest package. Needs internet; your items are never touched.
+
+Offline, the phone carries the package instead (it picks it up from any up-to-date computer over Wi-Fi and
+keeps it in its **Download/Resale HQ** folder; pick that folder once under phone → Computers → Computer app):
 
 - **Update a computer:** open Resale HQ on it and plug the phone in (unlocked, USB mode **File transfer**). The
   dashboard shows **Update from your phone**. Your items are never touched.

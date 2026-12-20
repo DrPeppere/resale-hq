@@ -1,5 +1,9 @@
-// The computer app, carried on the phone. When a computer on the Wi-Fi has a newer Resale HQ package than the
-// phone, the phone downloads it, then saves a copy in Download/Resale HQ (a folder you pick once), which any
+// The computer app, carried on the phone. Two channels, newest wins:
+// - GitHub: release/build.js publishes every build as a GitHub release; on app start this checks
+//   releases/latest and downloads the newest zip (works anywhere, no computer needed).
+// - Wi-Fi: when a computer on the network has a newer package, its /sync/hello says so and the phone
+//   downloads it from that computer instead (faster, local).
+// The phone keeps the newest one and saves it to Download/Resale HQ (a folder you pick once), which any
 // computer can see when the phone is plugged in. Resale HQ on an older computer spots it and offers to update;
 // a new computer can copy the zip from there to install.
 import * as Legacy from 'expo-file-system/legacy';
@@ -9,6 +13,9 @@ import * as store from './store';
 const DIR = `${Legacy.documentDirectory}lister/package/`;
 const ZIP = `${DIR}resale-hq.zip`;
 const FOLDER = 'Resale HQ';
+const REPO = 'DrPeppere/resale-hq';
+const GH_LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
+const ghZip = (v) => `https://github.com/${REPO}/releases/download/v${v}/resale-hq.zip`;
 const status = { state: '', note: '' };
 const listeners = new Set();
 export const onPkg = (fn) => { listeners.add(fn); fn(info()); return () => listeners.delete(fn); };
@@ -18,27 +25,50 @@ export const info = () => ({ ...status, version: (store.state.pkg || {}).version
 const newer = (a, b) => !!a && String(a).localeCompare(String(b || '0'), 'en', { numeric: true }) > 0;
 let busy = false;
 
+// Downloads a package zip to the phone's private store, then offers/saves it for USB.
+const fetchZip = async (url, version, note) => {
+  status.state = 'downloading'; status.note = note; emit();
+  await Legacy.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => {});
+  const part = `${ZIP}.part`;
+  await Legacy.deleteAsync(part, { idempotent: true });
+  const r = await Legacy.downloadAsync(url, part);
+  if (r.status !== 200) throw new Error(`said ${r.status}`);
+  await Legacy.deleteAsync(ZIP, { idempotent: true });
+  await Legacy.moveAsync({ from: part, to: ZIP });
+  store.state.pkg = { ...(store.state.pkg || {}), version, at: Date.now() };
+  store.saveState();
+  status.state = ''; status.note = '';
+  emit();
+  if (store.state.pkg.dir) await save();
+};
+
 // Called by sync after it reaches a computer.
 export const offer = async (address, version) => {
   const have = (store.state.pkg || {}).version;
   if (busy || !newer(version, have)) return;
   busy = true;
   try {
-    status.state = 'downloading'; status.note = `Getting Resale HQ ${version} for computers…`; emit();
-    await Legacy.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => {});
-    const part = `${ZIP}.part`;
-    await Legacy.deleteAsync(part, { idempotent: true });
-    const r = await Legacy.downloadAsync(`${address}/sync/package`, part);
-    if (r.status !== 200) throw new Error(`computer said ${r.status}`);
-    await Legacy.deleteAsync(ZIP, { idempotent: true });
-    await Legacy.moveAsync({ from: part, to: ZIP });
-    store.state.pkg = { ...(store.state.pkg || {}), version, at: Date.now() };
-    store.saveState();
-    status.state = ''; status.note = '';
-    emit();
-    if (store.state.pkg.dir) await save();
+    await fetchZip(`${address}/sync/package`, version, `Getting Resale HQ ${version} for computers…`);
   } catch (e) {
     status.state = 'error'; status.note = `Could not get the computer app: ${e.message}`; emit();
+  } finally { busy = false; }
+};
+
+// GitHub channel, called on app start: the newest release newer than what the phone carries (e.g. no computer
+// on this Wi-Fi has one). Silent when GitHub can't be reached; the Wi-Fi offer above still wins when around.
+export const offerRemote = async () => {
+  const have = (store.state.pkg || {}).version;
+  if (busy) return;
+  busy = true;
+  try {
+    let r;
+    try { r = await fetch(GH_LATEST, { headers: { Accept: 'application/vnd.github+json' } }); } catch { return; }
+    if (!r.ok) return;
+    const v = String((await r.json()).tag_name || '').replace(/^v/, '');
+    if (!v || !newer(v, have)) return;
+    await fetchZip(ghZip(v), v, `Getting Resale HQ ${v} from GitHub…`);
+  } catch (e) {
+    status.state = 'error'; status.note = `Could not get the computer app from GitHub: ${e.message}`; emit();
   } finally { busy = false; }
 };
 

@@ -1,8 +1,10 @@
-// Builds release/resale-hq.zip: the computer app as one download, with a new version number.
+// Builds release/resale-hq.zip: the computer app as one download, with a new version number, then publishes it
+// as a GitHub release (tag v<version>) that every install and the phone app update themselves from.
 //   node release/build.js
 // The version (YYYY.MM.DD.HHMM) is written to version.json in this folder's parent (the running install) and to
-// release/version.json (the package). Phones pick the package up from any computer on Wi-Fi and carry it, so another
-// computer can install or update from the phone over USB.
+// release/version.json (the package). Computers check GitHub releases/latest on startup; the phone checks it on
+// app start and carries the package (also from any computer on Wi-Fi), so a computer with no internet can still
+// install or update from the phone over USB.
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -51,9 +53,10 @@ fs.writeFileSync(path.join(out, 'HOW-TO-INSTALL.txt'), [
   '4. Double-click setup.bat, then open "Resale HQ.exe". Allow it on Private networks if Windows asks.',
   '5. On the phone: Computers > Find computers on this Wi-Fi. Your items copy over by themselves.',
   '',
-  'UPDATING A COMPUTER THAT ALREADY HAS IT',
-  'Just plug the phone in (USB mode: File transfer) while Resale HQ is open. It notices the newer version on the',
-  'phone and shows "Update from your phone" on the dashboard. Your items (inbox) are never touched.',
+  'UPDATING',
+  'Resale HQ checks GitHub on startup and updates itself when a newer build is published (needs internet; your',
+  'items in inbox are never touched). Offline, plug the phone in (USB mode: File transfer) while Resale HQ is',
+  'open: it notices the newer version the phone carries and shows "Update from your phone" on the dashboard.',
   '',
   'If anything goes wrong, open Claude Code in the resale-hq folder and ask; CLAUDE.md explains the app to it.',
   '',
@@ -70,3 +73,16 @@ fs.writeFileSync(path.join(__dirname, 'version.json'), JSON.stringify(info, null
 fs.writeFileSync(path.join(ROOT, 'version.json'), JSON.stringify(info, null, 2));
 fs.rmSync(stage, { recursive: true, force: true });
 console.log(`built ${zip} (${(fs.statSync(zip).size / 1048576).toFixed(1)} MB), version ${version}`);
+
+// Publish as a GitHub release (tag v<version>, asset resale-hq.zip): every install and the phone app check
+// releases/latest and update themselves from it. Needs GitHub CLI (gh) signed in; a failed publish leaves the
+// zip built so it can be re-published with "gh release create v<version> release/resale-hq.zip".
+try {
+  execFileSync('gh', ['release', 'create', `v${version}`, zip,
+    '--title', `Resale HQ ${version}`,
+    '--notes', `Resale HQ ${version}. Unzip and read HOW-TO-INSTALL.txt inside.`,
+    '--target', 'main'], { stdio: 'inherit' });
+  console.log(`published GitHub release v${version}`);
+} catch (e) {
+  console.log(`built but not published to GitHub: ${e.message}`);
+}

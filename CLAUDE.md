@@ -74,9 +74,9 @@ Resale HQ files.
 | `extension/` | Optional Flyp Sync Chrome extension (Manifest V3, load unpacked): reports Flyp rows to `/api/flyp/import` for free. |
 | `app/` | Expo / React Native phone app: `App.js` (camera, computers list), `Drafts.js` (review), `store.js` (phone database), `sync.js` (sync engine). |
 | `inbox/` | This computer's copy of the data (see below). |
-| `release/` | `build.js` (makes the package), `resale-hq.zip` + `version.json` (the package), `serve-download.js` (serves it on port 8791). |
-| `server/updater.js` | Spots a USB-plugged phone carrying a newer package and updates this install from it. |
-| `app/pkg.js` | Phone side: fetches the newest computer package over Wi-Fi and saves it to Download/Resale HQ. |
+| `release/` | `build.js` (makes the package and publishes it as a GitHub release `v<version>`), `resale-hq.zip` + `version.json` (the package), `serve-download.js` (serves it on port 8791). |
+| `server/updater.js` | Updates this install: checks GitHub releases/latest on startup + every 30 min, and spots a USB-plugged phone carrying a newer package (offline fallback). |
+| `app/pkg.js` | Phone side: checks GitHub on app start and fetches the newest computer package over Wi-Fi; saves it to Download/Resale HQ. |
 | `version.json` | This install's version. |
 
 ## Data (inbox/)
@@ -169,16 +169,22 @@ Resale HQ files.
 - **Desktop exe** (only if `desktop/main.js` changes): `cd desktop && npm.cmd run build`, copy `dist\Resale HQ.exe` here.
 - **Computer app package** (`release/resale-hq.zip`): after changing server/gem/extension/desktop code, run
   `node release/build.js`. It stamps a new version (YYYY.MM.DD.HHMM) into `version.json` (this install) and
-  `release/version.json` (the package) and zips the app without the user's inbox. It must be made with Windows'
+  `release/version.json` (the package), zips the app without the user's inbox, and publishes it as GitHub release
+  `v<version>` (asset `resale-hq.zip`, needs `gh` signed in). It must be made with Windows'
   `System32\tar.exe --format zip` (Git Bash's tar can't write zips; `-a` picks the format from the file name).
-- **Updates travel on the phone** (`server/updater.js`, `app/pkg.js`): `/sync/hello` reports `appVersion` and
-  `packageVersion`; a phone that sees a newer package downloads `/sync/package` and saves it to the phone's
-  `Download/Resale HQ/` (folder picked once on the phone: Computers → Computer app), writing `version.json` last.
-  Each receiver checks a USB-plugged phone every 20 s via PowerShell + `Shell.Application` (MTP; phone must be
+- **Updates come from GitHub** (`server/updater.js`, `app/pkg.js`, repo `DrPeppere/resale-hq`, must stay **public**):
+  each receiver checks `releases/latest` on startup and every 30 min and installs a newer release itself; the phone
+  app checks the same endpoint on start (`pkg.offerRemote`) and downloads the newest zip so it stays current away
+  from any computer. Download URL is `releases/download/v<version>/resale-hq.zip`. `RESALE_HQ_REPO` overrides the repo.
+- **Offline fallback: updates travel on the phone** (`server/updater.js`, `app/pkg.js`): `/sync/hello` reports
+  `appVersion` and `packageVersion`; a phone that sees a newer package downloads `/sync/package` and saves it to the
+  phone's `Download/Resale HQ/` (folder picked once on the phone: Computers → Computer app), writing `version.json`
+  last. Each receiver checks a USB-plugged phone every 20 s via PowerShell + `Shell.Application` (MTP; phone must be
   unlocked, USB mode File transfer). If the phone's version is newer, the dashboard shows **Update from your phone**:
   it copies the zip off the phone, unpacks it, and a detached `apply-update.ps1` (in `%TEMP%\resale-hq-update`)
   stops this install's app + server, backs up edited `gem/` files as `*.before-update-<date>`, robocopies everything
-  except `inbox/`, and restarts the exe. Refused while Claude jobs are running. `RESALE_UPDATE_NO_RESTART=1` skips the
+  except `inbox/`, and restarts the exe. GitHub updates use the same `installZip`/`apply-update.ps1` path
+  (`POST /api/update/remote`). Refused while Claude jobs are running. `RESALE_UPDATE_NO_RESTART=1` skips the
   restart (tests). New computers: copy the zip from the phone in File Explorer and follow `HOW-TO-INSTALL.txt`.
 - `tools/platform-tools/adb.exe` (Google's, on the desktop only) installs phone APKs over USB:
   `adb install -r <apk>` (phone needs USB debugging on). Get the APK URL with `eas-cli build:view <id> --json`.
